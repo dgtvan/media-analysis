@@ -16,7 +16,7 @@ from typing import Protocol
 
 import numpy as np
 
-from media_analysis.engine.errors import MediaAnalysisError
+from media_analysis.engine.errors import MediaAnalysisError, TemporaryError
 from media_analysis.engine.hardware import Hardware, detect
 from media_analysis.engine.settings import AZURE_KEY_ENV, USER_MODELS_DIR, TranscriptionSettings, read_terms
 
@@ -243,14 +243,14 @@ class AzureSpeechTranscriber:
                 if e.code in (429, 500, 502, 503, 504) and attempt < self.attempts:
                     time.sleep(_retry_after(e, attempt))
                     continue
-                raise MediaAnalysisError(_explain(e.code, detail)) from None
+                raise _failure(e.code, detail) from None
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
                 if attempt < self.attempts:
                     time.sleep(_retry_after(None, attempt))
                     continue
                 reason = getattr(e, "reason", e)
-                raise MediaAnalysisError(f"Azure AI Speech could not be reached ({reason}). Check the endpoint and the "
-                                         "internet connection.") from None
+                raise TemporaryError(f"Azure AI Speech could not be reached ({reason}). Check the endpoint and the "
+                                     "internet connection.") from None
         raise AssertionError("unreachable")
 
 
@@ -317,8 +317,21 @@ def _retry_after(e: urllib.error.HTTPError | None, attempt: int) -> float:
     return min(5.0 * 2 ** (attempt - 1), 60.0)
 
 
+def _failure(status: int, detail: str) -> MediaAnalysisError:
+    """The error for a request Azure refused. Being refused by the firewall (the resource only accepts listed IP
+    addresses and this computer's has changed), being too busy or being down are temporary: they pass without the
+    user doing anything, so the analysis is worth trying again later."""
+    temporary = status in (429, 500, 502, 503, 504) or (status == 403 and _is_firewall(detail))
+    return (TemporaryError if temporary else MediaAnalysisError)(_explain(status, detail))
+
+
+def _is_firewall(detail: str) -> bool:
+    text = detail.lower()
+    return "firewall" in text or "virtual network" in text
+
+
 def _explain(status: int, detail: str) -> str:
-    if status == 403 and "firewall" in detail.lower():
+    if status == 403 and _is_firewall(detail):
         return ("Azure's firewall refused this computer. In the Azure portal, open the Speech resource, then Networking, "
                 "tick 'Add your client IP address' and Save; it can take a few minutes to apply. Use that box rather "
                 "than a what's-my-IP website: Azure may see a different address.")

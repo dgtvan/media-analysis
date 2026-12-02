@@ -10,7 +10,8 @@ namespace RecordingReports.UI;
 /// Working: an analysis runs or is queued. Waiting: nothing runs, but at least one project has media files and no
 /// up-to-date report, and isn't a new project that will start by itself once its files stop changing. Idle: everything
 /// else. Anything the user must act on (a failed analysis, a broken
-/// install) switches the icon to a warning that stays until the user dismisses it in the window.
+/// install) switches the icon to a warning that stays until the user dismisses it in the window. An analysis blocked
+/// by a service that wasn't available is not one of those: it is tried again by itself and stays a waiting project.
 /// An install asks the app to close (App deployment standard v2.3, section 4.4); it refuses while busy, that is while
 /// an analysis runs or is queued.
 /// </remarks>
@@ -263,6 +264,8 @@ sealed class TrayApp : ApplicationContext, IAppHost
             case RunOutcome.Failed:
                 AddProblem($"{name}: analysis failed. {result.Message}");
                 break;
+            // Blocked: a service wasn't available. Nothing for the user to do, so no warning; Rescan starts the
+            // analysis again once AutoAnalysis.RetryTime has passed.
         }
         Rescan();
     }

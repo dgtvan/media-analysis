@@ -32,6 +32,14 @@ public sealed class CoreEventTests
         var e = CoreEvent.Parse("""{"event": "error", "exit_code": 1, "message": "Unexpected error: KeyError: 'x'"}""");
         Assert.Equal("error", e!.Event);
         Assert.Equal("Unexpected error: KeyError: 'x'", e.Message);
+        Assert.False(e.Temporary);
+    }
+
+    [Fact]
+    public void Error_event_says_when_the_failure_passes_by_itself()
+    {
+        var e = CoreEvent.Parse("""{"event": "error", "exit_code": 1, "message": "Azure's firewall refused this computer.", "temporary": true}""");
+        Assert.True(e!.Temporary);
     }
 
     [Fact]

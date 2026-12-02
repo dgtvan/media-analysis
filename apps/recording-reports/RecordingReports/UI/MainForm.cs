@@ -277,6 +277,9 @@ sealed class MainForm : Form
         public string Length { get; init; } = "";
         public string Language { get; init; } = "";
         public string LanguageShares { get; init; } = "";
+
+        /// <summary>The whole reason behind a shortened status, e.g. why a service refused; empty when there is none.</summary>
+        public string StatusTooltip { get; init; } = "";
     }
 
     private void RefreshGrid()
@@ -344,6 +347,7 @@ sealed class MainForm : Form
             for (int c = 0; c < values.Length; c++)
                 if (!Equals(cells[c].Value, values[c]))
                     cells[c].Value = values[c];
+            cells[2].ToolTipText = r.StatusTooltip;
             cells[5].ToolTipText = r.LanguageShares;
             cells[2].Style.ForeColor = cells[2].Style.SelectionForeColor = r.StatusColor;
         }
@@ -388,13 +392,19 @@ sealed class MainForm : Form
                 ("Done (general report: no template fits)", Color.FromArgb(0, 120, 60)),
             ProjectState.Analysed => ("Done", Color.FromArgb(0, 120, 60)),
             _ when last is { Outcome: RunOutcome.Failed } => ("Failed: " + FirstLine(last.Message), Color.FromArgb(190, 30, 30)),
+            // Waiting for a service, not a problem: it starts again by itself, and the reason is in the tooltip.
+            _ when AutoAnalysis.NextTryUtc(p, _host.Settings, last) is { } next =>
+                ($"Waiting for a service · tries again at {next.ToLocalTime():HH:mm}", SystemColors.GrayText),
             _ when last is { Outcome: RunOutcome.Cancelled } => ("Stopped by you", Color.FromArgb(170, 100, 0)),
             _ when p.ReportWrittenUtc != null => ("Changed since the last report", Color.FromArgb(170, 100, 0)),
             _ when AutoAnalysis.IsSettling(p, _host.Settings, last, DateTime.UtcNow) =>
                 ("New: starts once its files stop changing", SystemColors.GrayText),
             _ => ("Not analysed", Color.FromArgb(170, 100, 0)),
         };
-        return new Row(p.Path, name, p.Name, status, lastElapsed, lastAnalysed, files, color);
+        return new Row(p.Path, name, p.Name, status, lastElapsed, lastAnalysed, files, color)
+        {
+            StatusTooltip = last is { Outcome: RunOutcome.Blocked } ? last.Message : "",
+        };
     }
 
     /// <summary>Right-click menu of a project: actions first, then things to open.</summary>

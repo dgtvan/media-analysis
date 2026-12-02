@@ -15,6 +15,10 @@ sealed class ActiveRun(string projectPath, string name, string logPath, TimeSpan
     public double? Percent { get; set; }
     public string? Activity { get; set; }
     public string? FinalMessage { get; set; }
+
+    /// <summary>The failure passes by itself (a service that can't be reached), so the analysis is tried again later.</summary>
+    public bool FinalMessageTemporary { get; set; }
+
     public bool GenericReport { get; set; }
     public Dictionary<string, double>? Languages { get; set; }
     public bool Cancelled { get; set; }
@@ -395,6 +399,7 @@ sealed class AnalysisRunner : IDisposable
                 return;
             case "error":
                 run.FinalMessage = e.Message;
+                run.FinalMessageTemporary = e.Temporary;
                 return;
             case "stage_started" or "progress" or "activity":
                 _ui.Post(_ =>
@@ -423,7 +428,7 @@ sealed class AnalysisRunner : IDisposable
         _log = null;
         var (outcome, message) = run.Cancelled ? (RunOutcome.Cancelled, "Stopped by you. Analysing again continues where it stopped.")
             : exitCode == 0 ? (RunOutcome.Succeeded, run.GenericReport ? "No template fits; wrote a general report." : "")
-            : (RunOutcome.Failed, run.FinalMessage is { Length: > 0 } m ? m
+            : (run.FinalMessageTemporary ? RunOutcome.Blocked : RunOutcome.Failed, run.FinalMessage is { Length: > 0 } m ? m
                 : stderrTail.Length > 0 ? stderrTail : $"The analysis ended with exit code {exitCode}.");
         lock (log)
         {

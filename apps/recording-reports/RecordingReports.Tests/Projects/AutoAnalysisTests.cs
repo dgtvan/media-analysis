@@ -59,6 +59,38 @@ public sealed class AutoAnalysisTests
     }
 
     [Fact]
+    public void A_run_blocked_by_an_unavailable_service_is_started_again_by_itself()
+    {
+        var project = NewProject(Since.AddMinutes(1), Since.AddMinutes(1));
+        var blocked = new RunResult(RunOutcome.Blocked, "Azure's firewall refused this computer.", "", Since, Since.AddMinutes(5));
+        var due = Since.AddMinutes(5) + AutoAnalysis.RetryTime;
+
+        Assert.False(AutoAnalysis.ShouldStart(project, On, blocked, due.AddSeconds(-1)));
+        Assert.True(AutoAnalysis.ShouldStart(project, On, blocked, due));
+        Assert.Equal(due, AutoAnalysis.NextTryUtc(project, On, blocked));
+        // It keeps trying whether or not automatic analysis is on: the analysis was already under way.
+        Assert.True(AutoAnalysis.ShouldStart(project, new AppSettings(), blocked, due));
+        // ... but not while Meeting Recorder is still recording, and not for a project that has a report now.
+        Assert.False(AutoAnalysis.ShouldStart(project with { Recording = true }, On, blocked, due));
+        Assert.False(AutoAnalysis.ShouldStart(project with { State = ProjectState.Analysed }, On, blocked, due));
+    }
+
+    [Fact]
+    public void A_blocked_project_is_not_retried_when_it_is_ignored_and_a_failure_is_never_retried()
+    {
+        var project = NewProject(Since.AddMinutes(1), Since.AddMinutes(1));
+        var blocked = new RunResult(RunOutcome.Blocked, "x", "", Since, Since);
+        var failed = new RunResult(RunOutcome.Failed, "x", "", Since, Since);
+        var settings = new AppSettings { AutoAnalyse = true, AutoAnalyseSinceUtc = Since };
+        settings.SetIgnored(project.Path, true);
+
+        Assert.False(AutoAnalysis.IsRetrying(project, settings, blocked));
+        Assert.Null(AutoAnalysis.NextTryUtc(project, settings, blocked));
+        Assert.Null(AutoAnalysis.NextTryUtc(project, On, failed));
+        Assert.False(AutoAnalysis.ShouldStart(project, On, failed, Since.AddDays(1)));
+    }
+
+    [Fact]
     public void Ignored_projects_are_not_started()
     {
         var settings = new AppSettings { AutoAnalyse = true, AutoAnalyseSinceUtc = Since };

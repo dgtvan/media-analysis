@@ -277,7 +277,9 @@ by the current settings.
 
 Stages emit events through a `Reporter`: `stage_started`, `progress` (completed/total), `activity` (live status of a
 Claude call, such as "thinking" or "writing, 1,240 chars"), `info`, `warning`, `stage_done` / `stage_skipped`, and at
-the end `summary`. The CLI adds `finished` or `error`.
+the end `summary`. The CLI adds `finished` or `error`; an `error` carries `"temporary": true` when the failure passes
+by itself (a `TemporaryError`: a service that can't be reached or refuses right now), so callers can analyse again
+later instead of reporting a problem.
 
 `StageTimer` sits between the stages and the output. It records each stage's time and result (ran, cached, skipped,
 failed), and attributes each Claude call to the stage in progress. Every call is logged as an `info` event with its
@@ -339,7 +341,7 @@ apps/recording-reports/
       ResourceLimit.cs   resource levels and the job object that applies them to the core and its processes
     Projects/
       ProjectCatalog.cs  reads the projects folder into Project records and their state
-      AutoAnalysis.cs    which new projects start on their own
+      AutoAnalysis.cs    which new projects start on their own, and when a blocked run is tried again
       RunHistory.cs      last result per project (history.json)
       MediaDurations.cs  recording length per project, measured with ffprobe in the background, cached per file
       RunStatus.cs       plain-language names for the core's stages
@@ -383,6 +385,15 @@ Namespaces follow the folders (`RecordingReports.Analysis`, ...); the project fi
   amber, count as not analysed or join *Analyse all not analysed*. Failures switch the icon to a warning until they are dismissed in the window.
 - **Automatic analysis** (off by default) queues projects created after it was turned on, once their files have
   stopped changing for two minutes, and never retries a failed or stopped run.
+- **Blocked runs.** A run that ended only because a service wasn't available (Azure's firewall refusing this
+  computer's IP address, Azure unreachable, too busy or down — the core raises `TemporaryError` and the `error`
+  event says `"temporary": true`) ends as `RunOutcome.Blocked`. There is nothing for the user to do, so it is not a
+  warning: no balloon, no warning icon, no *Needs attention* banner. The project stays a waiting project, its row
+  says when the next try is (with the reason as a tooltip), and the analysis starts again by itself every 15 minutes
+  for as long as the service stays away, whether or not automatic analysis is on. A retry continues from the core's
+  cache, so it only repeats what didn't get through. The full reason is in the run's log either way. Results saved
+  before this outcome existed are reread (`RunHistory.Reread`): a failure whose message is one of the core's own
+  "service wasn't available" sentences becomes Blocked, so an old outage starts retrying too.
 - **Busy and closing.** The app is busy while an analysis runs or is queued. An install asks it to close through a
   named event; it refuses while busy and keeps working.
 - **Resuming.** The running project (with the time spent) and the queue are saved in `pending.json`; when the app

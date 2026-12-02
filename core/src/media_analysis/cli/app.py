@@ -13,7 +13,7 @@ from rich.console import Console
 from rich.table import Table
 
 from media_analysis.cli.sinks import ConsoleSink, JsonSink
-from media_analysis.engine.errors import MediaAnalysisError
+from media_analysis.engine.errors import MediaAnalysisError, TemporaryError
 from media_analysis.engine.settings import USER_TEMPLATES_DIR, Settings
 from media_analysis.workflows.report.workflow import ReportOptions, ReportWorkflow
 
@@ -86,20 +86,10 @@ def report(
             input_dir=input_dir, output_dir=output_dir, template_id=template, force_from=force, clean_cache=clean_cache,
             project_name=project_name, log_file=log_file, fresh=fresh,
         ))
-    except MediaAnalysisError as e:
-        sink.close()
-        if isinstance(sink, JsonSink):
-            sink.emit({"event": "error", "exit_code": e.exit_code, "message": str(e)})
-        else:
-            console.print(f"\n[bold red]Error:[/] {e}")
-        raise typer.Exit(e.exit_code) from None
     except Exception as e:
-        sink.close()
-        # The traceback goes to stderr (the tray app keeps it in the run's log); callers get a one-line reason.
-        traceback.print_exc()
-        if isinstance(sink, JsonSink):
-            sink.emit({"event": "error", "exit_code": 1, "message": f"Unexpected error: {type(e).__name__}: {e}"})
-        raise typer.Exit(1) from None
+        # An unexpected error's traceback goes to stderr (the tray app keeps it in the run's log); callers get a
+        # one-line reason.
+        raise _fail(sink, e) from None
     finally:
         sink.close()
     c = result.classification
@@ -156,7 +146,8 @@ def _fail(sink: ConsoleSink | JsonSink, e: Exception) -> typer.Exit:
     sink.close()
     if isinstance(e, MediaAnalysisError):
         if isinstance(sink, JsonSink):
-            sink.emit({"event": "error", "exit_code": e.exit_code, "message": str(e)})
+            sink.emit({"event": "error", "exit_code": e.exit_code, "message": str(e),
+                       "temporary": isinstance(e, TemporaryError)})
         else:
             console.print(f"\n[bold red]Error:[/] {e}")
         return typer.Exit(e.exit_code)

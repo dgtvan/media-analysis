@@ -5,7 +5,7 @@ import urllib.error
 import numpy as np
 import pytest
 
-from media_analysis.engine.errors import MediaAnalysisError
+from media_analysis.engine.errors import MediaAnalysisError, TemporaryError
 from media_analysis.engine.settings import AZURE_KEY_ENV, TranscriptionSettings, read_terms
 from media_analysis.providers import transcriber as tr
 from media_analysis.providers.transcriber import (
@@ -161,6 +161,36 @@ def test_azure_errors_explain_themselves(monkeypatch, tmp_path, code, body, expe
 
     monkeypatch.setattr(tr.urllib.request, "urlopen", urlopen)
     with pytest.raises(MediaAnalysisError, match=expected):
+        azure(monkeypatch, tmp_path).transcribe(np.zeros(SAMPLE_RATE, np.float32), 0.0)
+
+
+@pytest.mark.parametrize("code, body, temporary", [
+    # The firewall only accepts listed IP addresses and this computer's has changed: it passes without doing anything.
+    (403, {"error": {"code": "403", "message": "Access denied due to Virtual Network/Firewall rules."}}, True),
+    (429, {"error": {"message": "Too many requests."}}, True),
+    (503, {"error": {"message": "Service unavailable."}}, True),
+    (403, {"error": {"code": "403", "message": "Access denied due to invalid key."}}, False),
+    (401, {"error": {"message": "Access denied due to invalid subscription key."}}, False),
+    (404, {"error": {"message": "Resource not found."}}, False),
+])
+def test_azure_marks_the_errors_that_pass_by_themselves(monkeypatch, tmp_path, code, body, temporary):
+    def urlopen(request, timeout):
+        raise http_error(code, body, {"retry-after": "0"})
+
+    monkeypatch.setattr(tr.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(tr.time, "sleep", lambda s: None)
+    with pytest.raises(MediaAnalysisError) as raised:
+        azure(monkeypatch, tmp_path).transcribe(np.zeros(SAMPLE_RATE, np.float32), 0.0)
+    assert isinstance(raised.value, TemporaryError) is temporary
+
+
+def test_azure_out_of_reach_passes_by_itself(monkeypatch, tmp_path):
+    def urlopen(request, timeout):
+        raise urllib.error.URLError("getaddrinfo failed")
+
+    monkeypatch.setattr(tr.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(tr.time, "sleep", lambda s: None)
+    with pytest.raises(TemporaryError, match="could not be reached"):
         azure(monkeypatch, tmp_path).transcribe(np.zeros(SAMPLE_RATE, np.float32), 0.0)
 
 

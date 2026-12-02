@@ -62,6 +62,27 @@ public sealed class GuiModelTests : IDisposable
     }
 
     [Fact]
+    public void A_failure_saved_before_the_blocked_outcome_existed_is_reread_as_blocked_and_retried()
+    {
+        string file = Path.Combine(_dir, "old-history.json");
+        var started = new DateTime(2026, 11, 18, 9, 0, 0);
+        RunResult Old(string message) => new(RunOutcome.Failed, message, "x.log", started, started.AddMinutes(1));
+        var history = new RunHistory(file);
+        history.Set(@"C:\Projects\firewall", Old("Azure's firewall refused this computer. In the Azure portal, open the Speech resource..."));
+        history.Set(@"C:\Projects\unreachable", Old("Azure AI Speech could not be reached (timed out). Check the endpoint and the internet connection."));
+        history.Set(@"C:\Projects\broken", Old("ffmpeg.exe failed: Invalid argument"));
+
+        var loaded = new RunHistory(file);
+
+        Assert.Equal(RunOutcome.Blocked, loaded.Get(@"C:\Projects\firewall")!.Outcome);
+        Assert.Equal(RunOutcome.Blocked, loaded.Get(@"C:\Projects\unreachable")!.Outcome);
+        // A real failure stays one, and so does a result that already has an outcome of its own.
+        Assert.Equal(RunOutcome.Failed, loaded.Get(@"C:\Projects\broken")!.Outcome);
+        Assert.Equal(RunOutcome.Cancelled, RunHistory.Reread(
+            new RunResult(RunOutcome.Cancelled, "Azure's firewall refused this computer.", "x.log", started, started)).Outcome);
+    }
+
+    [Fact]
     public void Settings_become_core_options()
     {
         Assert.Equal(["--claude-profile", AppSettings.DefaultClaudeProfile, "--correct-transcript"], new AppSettings().CoreArguments());
@@ -222,6 +243,8 @@ public sealed class GuiModelTests : IDisposable
         var stopped = Result(RunOutcome.Cancelled, 10, TimeSpan.FromMinutes(25));
         Assert.Equal(TimeSpan.FromMinutes(25), AnalysisRunner.CarriedTime(stopped, fresh: false));
         Assert.Equal(TimeSpan.FromMinutes(10), AnalysisRunner.CarriedTime(Result(RunOutcome.Failed, 10), fresh: false));
+        // A retry after an unavailable service continues the blocked run instead of starting over.
+        Assert.Equal(TimeSpan.FromMinutes(8), AnalysisRunner.CarriedTime(Result(RunOutcome.Blocked, 8), fresh: false));
         Assert.Equal(TimeSpan.Zero, AnalysisRunner.CarriedTime(stopped, fresh: true));
         Assert.Equal(TimeSpan.Zero, AnalysisRunner.CarriedTime(Result(RunOutcome.Succeeded, 30, TimeSpan.FromMinutes(40)), fresh: false));
         Assert.Equal(TimeSpan.Zero, AnalysisRunner.CarriedTime(null, fresh: false));

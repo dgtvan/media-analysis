@@ -2,7 +2,12 @@ using System.Text.Json;
 
 namespace RecordingReports.Projects;
 
-enum RunOutcome { Succeeded, Failed, Cancelled }
+/// <summary>
+/// How a run ended. <c>Blocked</c> is a failure that passes by itself (a service that can't be reached or refuses
+/// this computer right now): nothing for the user to do, so it is not reported as a problem and the analysis is
+/// started again by itself. New members go last: history.json stores these as numbers.
+/// </summary>
+enum RunOutcome { Succeeded, Failed, Cancelled, Blocked }
 
 /// <summary>How the last analysis of a project ended.</summary>
 sealed record RunResult(
@@ -31,7 +36,7 @@ sealed record RunResult(
     public TimeSpan TotalElapsed => Total ?? Elapsed;
 
     /// <summary>A later run continues this one (and adds to its time) instead of starting over.</summary>
-    public bool Unfinished => Outcome is RunOutcome.Failed or RunOutcome.Cancelled;
+    public bool Unfinished => Outcome is RunOutcome.Failed or RunOutcome.Cancelled or RunOutcome.Blocked;
 }
 
 /// <summary>
@@ -73,7 +78,7 @@ sealed class RunHistory
             {
                 var loaded = JsonSerializer.Deserialize<Dictionary<string, RunResult>>(File.ReadAllText(path));
                 if (loaded != null)
-                    return new Dictionary<string, RunResult>(loaded, StringComparer.OrdinalIgnoreCase);
+                    return loaded.ToDictionary(kv => kv.Key, kv => Reread(kv.Value), StringComparer.OrdinalIgnoreCase);
             }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -81,6 +86,28 @@ sealed class RunHistory
         }
         return new Dictionary<string, RunResult>(StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Sentences of the core's failures that pass by themselves. Only for results saved before
+    /// <see cref="RunOutcome.Blocked"/> existed; new results come from the core's <c>temporary</c> flag, so nothing
+    /// here has to grow with them.
+    /// </summary>
+    private static readonly string[] TemporaryMessages =
+    [
+        "firewall refused this computer",
+        "could not be reached",
+        "kept refusing with 'too many requests'",
+    ];
+
+    /// <summary>
+    /// A result as it is understood now: a failure recorded before the Blocked outcome existed, that was only an
+    /// unavailable service, becomes Blocked, so the analysis is tried again instead of staying a failure for good.
+    /// </summary>
+    internal static RunResult Reread(RunResult result) =>
+        result.Outcome == RunOutcome.Failed
+        && TemporaryMessages.Any(m => result.Message.Contains(m, StringComparison.OrdinalIgnoreCase))
+            ? result with { Outcome = RunOutcome.Blocked }
+            : result;
 
     private static string Key(string projectPath) => Path.GetFullPath(projectPath).TrimEnd('\\');
 }
