@@ -17,6 +17,7 @@ STEP_NAMES = {
     "ingest": "Read the files", "transcribe": "Transcribe speech", "correct": "Correct misheard words", "scan": "Scan the video", "condense": "Condense the transcript",
     "classify": "Choose the template", "plan": "Plan key moments", "extract": "Extract frames", "read": "Read the frames",
     "report": "Write the report", "assemble": "Write the output folder",
+    "pdf": "Make the PDF",
 }
 
 

@@ -6,6 +6,17 @@ and [DEPLOYMENT.md](DEPLOYMENT.md); this file keeps the reasons that the code do
 
 ---
 
+## 2026-12-23 · Every report also comes as a PDF
+
+**Change.** A last stage, `pdf`, converts `report.md` to `report.pdf` in the output folder. Frames are embedded, links
+to local files become plain text, and the "text in frame" links are left out. Existing reports are not converted
+until they are analysed again.
+
+**Why.** `report.md` only shows its frames next to its `reference/` folder, so it couldn't be sent to someone as one
+file. An installed Edge or Chrome does the printing because it handles tables, page breaks and Vietnamese well, and
+Edge is already on every Windows computer; Python PDF libraries need native libraries, or lay out tables poorly.
+The report is the result that matters, so a PDF that can't be made is a warning.
+
 ## 2026-11-18 · Every report starts with a Conclusion; the template's sections become the Details
 
 **Change.** The report writer now puts `## Conclusion` first in every report, whatever the template: the outcome in

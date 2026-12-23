@@ -89,7 +89,7 @@ core/
         workflow.py     ReportWorkflow: the stage list and what it adds to the run record
         models.py       Classification, FramePlan, Candidates, Evidence, ReportDraft
         prompts.py      system prompts and JSON schemas for the Claude calls
-        classify.py, plan.py, extract.py, read.py, write.py, assemble.py   stages 5-10
+        classify.py, plan.py, extract.py, read.py, write.py, assemble.py, pdf.py   the report stages
         templates/
           registry.py   loads and validates templates
           builtin/      meeting, technical-discussion, lecture-tutorial, interview, language-practice,
@@ -111,8 +111,8 @@ object per line with `--json`), and the Windows app reads the JSON.
 ### 3.2 Report workflow
 
 ```
-1 ingest ─► 2 transcribe ─► 3 correct ─► 4 scan ─► 5 condense ─► 6 classify ─► 7 plan ─► 8 extract ─► 9 read ─► 10 report ─► 11 assemble
-  local       local or      Claude†      local      Claude*       Claude        Claude     local        Claude     Claude       local
+1 ingest ─► 2 transcribe ─► 3 correct ─► 4 scan ─► 5 condense ─► 6 classify ─► 7 plan ─► 8 extract ─► 9 read ─► 10 report ─► 11 assemble ─► 12 pdf
+  local       local or      Claude†      local      Claude*       Claude        Claude     local        Claude     Claude       local          local
               Azure
 ```
 
@@ -135,6 +135,7 @@ need video (scan, plan, extract, read) are skipped for audio-only sessions.
 | 9 | read | Claude looks at the candidate frames in batches, drops irrelevant ones and reads their text verbatim | `Evidence` |
 | 10 | report | One Claude call writes the report in Markdown from the template, transcript and evidence | `ReportDraft` |
 | 11 | assemble | Writes `report.md` and copies only the frames and text the report references | output folder |
+| 12 | pdf | Converts `report.md` to `report.pdf` for sharing (Markdown → HTML → an installed Edge/Chrome in headless mode). A failure is a warning, never a failed run | `report.pdf` |
 
 **Transcription.** faster-whisper runs with voice-activity detection. Without a language setting it re-detects the
 language every 30 seconds, so mixed English/Vietnamese speech works. Previous text isn't fed back into the model,
@@ -301,6 +302,7 @@ data like the rest of `.cache/`: the deliverable is only the report and its refe
 ```
 <output>/
   report.md                        the report, with relative links into reference/
+  report.pdf                       the same report as one file to share: frames embedded, links to local files as text
   reference/
     frames/<file>_<hh-mm-ss>.jpg   only the frames the report uses
     text/<name>.md                 the text read from each of those frames

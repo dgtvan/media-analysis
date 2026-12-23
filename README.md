@@ -17,6 +17,7 @@ embeds those frames as evidence.
 ```
 <output>/
   report.md                        # the report, built from the matching template
+  report.pdf                       # the same report as one file to share, with its frames embedded
   reference/
     frames/<file>_<hh-mm-ss>.jpg   # only the frames the report uses
     text/<file>_<hh-mm-ss>.md      # text read from each of those frames
@@ -38,6 +39,7 @@ embeds those frames as evidence.
 5. **Extract** locally: grab frames in those moments, drop near-duplicates, keep the sharpest.
 6. **Read** with Claude: keep only useful frames and read their text.
 7. **Report** with Claude, following the template; then assemble the output folder.
+8. **PDF**: convert `report.md` to `report.pdf` locally, for sharing.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
 
@@ -45,6 +47,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
 
 - Windows/macOS/Linux with Python 3.12+ and [uv](https://docs.astral.sh/uv/)
 - ffmpeg on PATH (`winget install Gyan.FFmpeg`), or `MEDIA_ANALYSIS_FFMPEG_DIR` pointing at its `bin` folder
+- Microsoft Edge, Chrome or Chromium for `report.pdf` (Edge comes with Windows); without one the report is still
+  written, with a warning
 - Claude access:
   - **subscription** (default): your own Claude login, reused through the Claude Agent SDK. Log in once with Claude
     Code (`claude` then `/login`), or set `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. For personal use only.
@@ -146,7 +150,7 @@ Useful options:
 | Option | Meaning |
 |---|---|
 | `--template <id>` | Skip detection and use this template |
-| `--force <stage>` | Redo a stage and everything after it (`transcribe`, `scan`, `classify`, `plan`, `extract`, `read`, `report`) |
+| `--force <stage>` | Redo a stage and everything after it (`transcribe`, `scan`, `classify`, `plan`, `extract`, `read`, `report`, `assemble`, `pdf`) |
 | `--whisper-model <name>` | e.g. `large-v3-turbo` (faster on CPU, a bit less accurate) |
 | `--transcriber local\|azure-speech` | Transcribe on this computer (default) or with Azure AI Speech fast transcription; the key goes in the `MEDIA_ANALYSIS_AZURE_KEY` environment variable, technical terms in `transcription-terms.txt` in the data folder |
 | `--azure-endpoint <url>` | The resource's AI services endpoint, e.g. `https://<name>.services.ai.azure.com/` (`<name>.cognitiveservices.azure.com` works too; the regional `stt.speech.microsoft.com` one doesn't). `media-analysis check-transcription` tests it |

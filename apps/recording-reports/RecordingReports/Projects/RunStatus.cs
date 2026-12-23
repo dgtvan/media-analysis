@@ -16,6 +16,7 @@ static class RunStatus
         ["read"] = "Reading frames",
         ["report"] = "Writing the report",
         ["assemble"] = "Saving the output",
+        ["pdf"] = "Making the PDF",
     };
 
     public static string StageName(string stage) => StageNames.GetValueOrDefault(stage, stage);

@@ -52,7 +52,7 @@ def report(
     log_file: Annotated[Optional[Path], typer.Option(help="Log file of this run, to record in the run statistics.")] = None,
     verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False,
 ) -> None:
-    """Analyse INPUT_DIR and write report.md and reference/ into OUTPUT_DIR."""
+    """Analyse INPUT_DIR and write report.md, report.pdf and reference/ into OUTPUT_DIR."""
     if force and force not in STAGES[1:]:
         raise typer.BadParameter(f"must be one of: {', '.join(STAGES[1:])}", param_hint="--force")
     settings = Settings()
@@ -95,12 +95,15 @@ def report(
     c = result.classification
     if isinstance(sink, JsonSink):
         sink.emit({
-            "event": "finished", "report": str(result.report_path), "template": c.template_id,
+            "event": "finished", "report": str(result.report_path),
+            "pdf": str(result.pdf_path) if result.pdf_path else None, "template": c.template_id,
             "generic": c.fallback, "confidence": c.confidence, "reason": c.reason,
             "evidence_frames": result.evidence_count, "languages": result.languages,
         })
         return
     console.print(f"\n[bold green]Done.[/] Report: {result.report_path}")
+    if result.pdf_path:
+        console.print(f"PDF to share: {result.pdf_path}")
     if c.fallback:
         console.print(f"No template fits ({c.reason}); wrote a general report. See its 'Template fit' section.")
     else:

@@ -1,6 +1,6 @@
-"""The report workflow: a folder of recordings of one session → report.md written to a template, plus reference/.
+"""The report workflow: a folder of recordings of one session → report.md written to a template, report.pdf to share, plus reference/.
 
-ingest → transcribe → scan → condense (understanding, shared) → classify → plan → extract → read → report → assemble
+ingest → transcribe → scan → condense (understanding, shared) → classify → plan → extract → read → report → assemble → pdf
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from media_analysis.workflows.report.assemble import AssembleStage
 from media_analysis.workflows.report.classify import ClassifyStage
 from media_analysis.workflows.report.extract import ExtractStage
 from media_analysis.workflows.report.models import Classification
+from media_analysis.workflows.report.pdf import PdfStage
 from media_analysis.workflows.report.plan import PlanStage
 from media_analysis.workflows.report.read import ReadStage
 from media_analysis.workflows.report.templates.registry import Template, load_templates
@@ -43,6 +44,8 @@ class ReportOptions(RunOptions):
 @dataclass
 class ReportResult:
     report_path: Path
+    pdf_path: Path | None
+    """None when the PDF couldn't be made; `warnings` says why."""
     classification: Classification
     evidence_count: int
     warnings: list[str] = field(default_factory=list)
@@ -54,7 +57,7 @@ class ReportWorkflow(Workflow[ReportOptions, ReportResult]):
     name = "report"
     stages = [
         IngestStage, TranscribeStage, CorrectStage, ScanStage, CondenseStage, ClassifyStage, PlanStage, ExtractStage, ReadStage, WriteStage,
-        AssembleStage,
+        AssembleStage, PdfStage,
     ]
 
     def __init__(self, settings: Settings, sink: EventSink = null_sink) -> None:
@@ -82,7 +85,8 @@ class ReportWorkflow(Workflow[ReportOptions, ReportResult]):
         ctx.timer.audio_seconds = sum(f.duration for f in ingest.files if f.uses_audio)
         transcript = TranscribeStage(ctx).run(ingest)
         languages = self._languages = language_shares(transcript)
-        # Working files for whoever wants to check how a report was made; the deliverable is report.md and reference/.
+        # Working files for whoever wants to check how a report was made; the deliverable is report.md, report.pdf
+        # and reference/.
         working = opts.output_dir / CACHE_DIR_NAME
         for name in (HOW_MADE_FILE, CORRECTIONS_FILE):
             (opts.output_dir / name).unlink(missing_ok=True)  # where builds of 2026-10-26 put them
@@ -104,6 +108,7 @@ class ReportWorkflow(Workflow[ReportOptions, ReportResult]):
         evidence = ReadStage(ctx).run(ingest, plan, candidates, template)
         draft = WriteStage(ctx).run(ingest, text, evidence, template)
         report_path, warnings = AssembleStage(ctx).run(opts.output_dir, draft, evidence, ingest, template, classification)
+        pdf_path, pdf_warnings = PdfStage(ctx).run(report_path)
         if classification.forced:
             chosen = "selected by the user"
         elif classification.fallback:
@@ -117,7 +122,8 @@ class ReportWorkflow(Workflow[ReportOptions, ReportResult]):
         ]
         (working / HOW_MADE_FILE).write_text(
             how_made("How this report was made", self.timer, self.settings, self.started, extras), encoding="utf-8")
-        return ReportResult(report_path, classification, len(evidence.items), warnings, languages)
+        return ReportResult(
+            report_path, pdf_path, classification, len(evidence.items), [*warnings, *pdf_warnings], languages)
 
     def record_fields(self, result: ReportResult | None) -> tuple[dict[str, Any], dict[str, Any]]:
         files = self._ingest.files if self._ingest else []
