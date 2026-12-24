@@ -140,6 +140,27 @@ public sealed class GuiModelTests : IDisposable
     }
 
     [Fact]
+    public void Reports_open_in_the_chosen_vs_code_profile()
+    {
+        var info = ReportOpener.VsCodeCommand(@"C:\VS Code\bin\code.cmd", @"D:\Out\Call 1\report.md", @"C:\Users\me\.claude-work", "My work");
+        Assert.Equal(["--new-window", @"D:\Out\Call 1", @"D:\Out\Call 1\report.md", "--profile", "My work"], info.ArgumentList);
+        Assert.Equal(@"C:\Users\me\.claude-work", info.Environment["CLAUDE_CONFIG_DIR"]);
+    }
+
+    [Fact]
+    public void Vs_code_profiles_come_from_its_storage_file()
+    {
+        string file = Path.Combine(_dir, "storage.json");
+        Assert.Empty(ReportOpener.FindVsCodeProfiles(file));
+        File.WriteAllText(file, """{"userDataProfiles": [{"location": "2", "name": "work"}, {"location": "1", "name": "Home"}]}""");
+        Assert.Equal(["Home", "work"], ReportOpener.FindVsCodeProfiles(file));
+        File.WriteAllText(file, """{"other": 1}""");
+        Assert.Empty(ReportOpener.FindVsCodeProfiles(file));
+        File.WriteAllText(file, "not json");
+        Assert.Empty(ReportOpener.FindVsCodeProfiles(file));
+    }
+
+    [Fact]
     public void User_templates_replace_built_in_ones()
     {
         string builtin = Directory.CreateDirectory(Path.Combine(_dir, "builtin")).FullName;

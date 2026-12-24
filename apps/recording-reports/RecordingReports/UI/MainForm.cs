@@ -25,6 +25,7 @@ sealed class MainForm : Form
     private readonly TextBox _projectsRoot = new() { Width = 520 };
     private readonly TextBox _outputRoot = new() { Width = 520 };
     private readonly ComboBox _claudeProfile = new() { Width = 520, DropDownStyle = ComboBoxStyle.DropDown };
+    private readonly ComboBox _vsCodeProfile = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDown };
     private readonly ComboBox _transcriber = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420 };
     private readonly ComboBox _whisperModel = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly TextBox _azureEndpoint = new() { Width = 520, PlaceholderText = "https://<resource>.services.ai.azure.com/" };
@@ -640,7 +641,8 @@ sealed class MainForm : Form
 
     private void OpenReport(string path)
     {
-        if (FindProject(path) is { } p && ReportOpener.Open(p.ReportPath, _host.Settings.ClaudeProfileInUse()) is { } error)
+        if (FindProject(path) is { } p
+            && ReportOpener.Open(p.ReportPath, _host.Settings.ClaudeProfileInUse(), _host.Settings.VsCodeProfile) is { } error)
             MessageBox.Show(this, error, BuildInfo.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
@@ -758,6 +760,8 @@ sealed class MainForm : Form
             "The Claude Code profile (config folder) whose login and subscription analyses use; Open report starts VS Code with it too.\n"
             + "The list shows the .claude* folders in your home folder that hold a login; you can also type or browse to another.\n"
             + $"Empty = the default ({AppSettings.DefaultClaudeProfile}). Sign in once with that profile in Claude Code first.");
+        Field("VS Code profile", _vsCodeProfile, note: "The VS Code profile Open report uses. Choose the one set up for the Claude profile above, so the\n"
+            + "terminal in that window uses the same account. Empty = VS Code decides.");
         Field("Claude thinking", _effort, note: "More thinking can give better reports but takes longer.");
         Field("Maximum key moments", _maxFrames, note: "How many moments may be captured as frames (0 = the default, 30).");
         Field("", _correctTranscript, note: "Claude fixes words speech recognition clearly misheard (e.g. \"subcription\" → subscription) before writing the report;\n"
@@ -790,6 +794,10 @@ sealed class MainForm : Form
         foreach (string profile in AppSettings.FindClaudeProfiles())
             _claudeProfile.Items.Add(profile);
         _claudeProfile.Text = s.ClaudeProfile ?? "";
+        _vsCodeProfile.Items.Clear();
+        foreach (string profile in ReportOpener.FindVsCodeProfiles())
+            _vsCodeProfile.Items.Add(profile);
+        _vsCodeProfile.Text = s.VsCodeProfile ?? "";
         _transcriber.SelectedIndex = Math.Max(0, Array.FindIndex(Transcribers, m => m.Value == s.Transcriber));
         _azureEndpoint.Text = s.AzureEndpoint ?? "";
         _azureKey.Text = s.AzureKey ?? "";
@@ -840,6 +848,12 @@ sealed class MainForm : Form
                     BuildInfo.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
         }
+        string vsCodeProfile = _vsCodeProfile.Text.Trim();
+        if (vsCodeProfile.Length > 0 && !ReportOpener.FindVsCodeProfiles().Contains(vsCodeProfile, StringComparer.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, $"VS Code has no profile named '{vsCodeProfile}'.", BuildInfo.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         string? transcriber = Transcribers[_transcriber.SelectedIndex].Value;
         string endpoint = _azureEndpoint.Text.Trim();
         string key = _azureKey.Text.Trim();
@@ -853,6 +867,7 @@ sealed class MainForm : Form
         s.ProjectsRoot = projects.Length > 0 ? projects : null;
         s.OutputRoot = output.Length > 0 ? output : null;
         s.ClaudeProfile = profile.Length > 0 ? profile : null;
+        s.VsCodeProfile = vsCodeProfile.Length > 0 ? vsCodeProfile : null;
         s.Transcriber = transcriber;
         // Kept when Local is chosen, so switching back to Azure doesn't need them again.
         s.AzureEndpoint = endpoint.Length > 0 ? endpoint : null;

@@ -94,7 +94,7 @@ subfolder is a project (one recording session). Each project's report goes to `<
   you stop isn't recorded.
 - **Config tab**: projects and output folders, *Analyse new projects automatically*, the transcription engine (Local
   Whisper with its model, or Azure AI Speech with its endpoint, key, *Test connection*, firewall help and a
-  technical terms list; the key is stored encrypted for your Windows account), Claude profile (which Claude Code login and subscription analyses use; logged in each analysis), Claude
+  technical terms list; the key is stored encrypted for your Windows account), Claude profile (which Claude Code login and subscription analyses use; logged in each analysis), VS Code profile (which one *Open report* uses, so its terminal is on the same Claude account), Claude
   thinking effort, the maximum number of key moments and *Correct misheard words in the transcript first* (stored in `%LOCALAPPDATA%\VanDang\RecordingReports\data\settings.json`).
 - **Templates tab**: built-in and your own templates (`%LOCALAPPDATA%\VanDang\RecordingReports\data\templates`), with *New*, *Open* and
   *Copy to my templates*.

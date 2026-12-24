@@ -66,7 +66,7 @@ sealed class TrayApp : ApplicationContext, IAppHost
         {
             if (_problems.Count == 0 && _lastReport != null && File.Exists(_lastReport))
             {
-                if (ReportOpener.Open(_lastReport, _settings.ClaudeProfileInUse()) is { } error)
+                if (ReportOpener.Open(_lastReport, _settings.ClaudeProfileInUse(), _settings.VsCodeProfile) is { } error)
                     AddProblem(error);
             }
             else

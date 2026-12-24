@@ -353,7 +353,7 @@ apps/recording-reports/
       TrayApp.cs         tray icon and menu, watches the projects folder, close requests, IAppHost for the window
       MainForm.cs        window: Projects grid and its menus, Config, Templates and About tabs
       LogWindow.cs, LogFormatter.cs    live log view (readable and full)
-      ReportOpener.cs    opens a report in VS Code with the chosen Claude profile
+      ReportOpener.cs    opens a report in VS Code with the chosen Claude and VS Code profiles
       TrayIcons.cs
   RecordingReports.Tests/  Analysis/, App/, Projects/, UI/ (same layout)
 ```
@@ -368,7 +368,7 @@ Namespaces follow the folders (`RecordingReports.Analysis`, ...); the project fi
 - **Running the core.** `core.json`, written by the build next to the exe, says which Python to run, where the core's
   code is and which environment variables to set (ffmpeg and model folders). For each analysis the app runs
   `python -m media_analysis report <project> <output> --json` with the options from Config (transcription engine and
-  endpoint, Whisper model, Claude profile and effort, key moments, transcript correction), the log path, the
+  endpoint, Whisper model, Claude profile, VS Code profile and effort, key moments, transcript correction), the log path, the
   project's name and the resource level at the start (`--resource-use`, for how-made.md). The Azure key goes in the
   environment, never on the command line. The `finished` event's language shares are kept in `history.json` for the
   grid's Language column. One analysis runs at a time; the rest wait in a queue.

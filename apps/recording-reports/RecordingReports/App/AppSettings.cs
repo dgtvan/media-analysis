@@ -157,6 +157,12 @@ sealed class AppSettings
     /// <summary>The profile analyses and opened reports use: the chosen one, else <see cref="DefaultClaudeProfile"/>.</summary>
     public string ClaudeProfileInUse() => string.IsNullOrEmpty(ClaudeProfile) ? DefaultClaudeProfile : ClaudeProfile;
 
+    /// <summary>
+    /// VS Code profile reports open in (<c>code --profile</c>); null = VS Code picks one. A VS Code profile can set its own
+    /// CLAUDE_CONFIG_DIR for terminals, so it should be the one that belongs to <see cref="ClaudeProfile"/>.
+    /// </summary>
+    public string? VsCodeProfile { get; set; }
+
     /// <summary>True when <paramref name="profile"/> holds a Claude Code login.</summary>
     public static bool HasClaudeLogin(string profile) =>
         File.Exists(Path.Combine(profile, ".credentials.json"))
